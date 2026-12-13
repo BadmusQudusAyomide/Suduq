@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Search } from 'lucide-react';
-import { categories, getToolsByCategory } from '../lib/tool-registry';
+import { ArrowRight, Coffee, Search, Sparkles, UserRound } from 'lucide-react';
+import { categories, getToolsByCategory, getFeaturedTools } from '../lib/tool-registry';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
+
+const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/badmusqudut';
 
 const categoryPaths = {
   images: '/tools/images',
@@ -15,8 +17,39 @@ const categoryPaths = {
 };
 
 export default function Dashboard() {
+  const featuredTools = getFeaturedTools();
+
   return (
     <div className="grid gap-4">
+      {featuredTools.length ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {featuredTools.map((tool) => (
+            <Card key={tool.path} className="overflow-hidden border-primary/30 bg-gradient-to-br from-primary/5 via-background to-background">
+              <CardHeader>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-2">
+                    <Badge className="w-fit gap-1">
+                      <Sparkles size={12} />
+                      Featured tool
+                    </Badge>
+                    <CardTitle className="text-xl">{tool.label}</CardTitle>
+                    <CardDescription>{tool.description}</CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <Button asChild>
+                  <Link to={tool.path}>
+                    Try it now
+                    <ArrowRight size={16} />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : null}
+
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-background via-background to-muted/30">
           <CardHeader className="space-y-4">
@@ -74,6 +107,36 @@ export default function Dashboard() {
             );
           })}
       </div>
+
+      <Card className="border-primary/30 bg-primary/5">
+        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border bg-background">
+              <UserRound size={18} />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-foreground">Built by Badmus Qudus Ayomide</p>
+              <p className="text-sm text-muted-foreground">
+                A full-stack developer in Nigeria. If Suduq saved you time, say hello or buy a coffee.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/about">
+                <UserRound size={14} />
+                About the developer
+              </Link>
+            </Button>
+            <Button asChild size="sm" className="gap-1.5 bg-[#FFDD00] text-black hover:bg-[#FFDD00]/90">
+              <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noreferrer">
+                <Coffee size={14} />
+                Buy me a coffee
+              </a>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

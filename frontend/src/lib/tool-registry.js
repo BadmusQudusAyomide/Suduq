@@ -10,5 +10,6 @@ export {
   getToolByKey,
   getToolByPath,
   getToolsByCategory,
+  getFeaturedTools,
   searchTools
 } from '../data/tools';

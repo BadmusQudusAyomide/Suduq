@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { PanelsTopLeft, Menu, ChevronDown } from 'lucide-react';
+import { PanelsTopLeft, Menu, ChevronDown, Coffee, UserRound } from 'lucide-react';
 import { categories, imageTools, textTools, videoTools } from '../lib/tool-registry';
 import { useRecentTools } from '../hooks/useRecentTools';
 import { useFavoritesTools } from '../hooks/useFavoritesTools';
@@ -47,6 +47,25 @@ function ToolLink({ tool, onClick, className = '' }) {
     >
       {tool.label}
     </NavLink>
+  );
+}
+
+const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/badmusqudut';
+
+function BuyMeACoffeeLink({ className = '' }) {
+  return (
+    <a
+      href={BUY_ME_A_COFFEE_URL}
+      target="_blank"
+      rel="noreferrer"
+      className={[
+        'flex items-center justify-center gap-2 rounded-md bg-[#FFDD00] px-3 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90',
+        className
+      ].join(' ')}
+    >
+      <Coffee size={16} />
+      Buy me a coffee
+    </a>
   );
 }
 
@@ -176,6 +195,24 @@ export default function AppShell() {
                 ))}
               </CardContent>
             </Card>
+
+            <Card>
+              <CardContent className="space-y-2 p-3">
+                <NavLink
+                  to="/about"
+                  className={({ isActive }) =>
+                    [
+                      'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                      isActive ? 'bg-primary text-primary-foreground' : 'hover:bg-accent hover:text-accent-foreground'
+                    ].join(' ')
+                  }
+                >
+                  <UserRound size={16} />
+                  About the developer
+                </NavLink>
+                <BuyMeACoffeeLink />
+              </CardContent>
+            </Card>
           </div>
         </aside>
 
@@ -237,6 +274,12 @@ export default function AppShell() {
                       <p>- Frontend: React, Vite, Tailwind, shadcn-style components</p>
                       <p>- Backend: Express and Sharp</p>
                       <p>- First sprint: image utilities</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 border-t pt-4">
+                      <Button asChild variant="outline" size="sm">
+                        <NavLink to="/about">Meet the developer</NavLink>
+                      </Button>
+                      <BuyMeACoffeeLink className="px-3 py-1.5 text-xs" />
                     </div>
                   </DialogContent>
                 </Dialog>
@@ -329,6 +372,18 @@ export default function AppShell() {
                           </div>
                         )}
                       </div>
+                    </div>
+
+                    <div className="space-y-2 border-t pt-4">
+                      <NavLink
+                        to="/about"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
+                      >
+                        <UserRound size={16} />
+                        About the developer
+                      </NavLink>
+                      <BuyMeACoffeeLink />
                     </div>
                   </div>
                 </SheetContent>

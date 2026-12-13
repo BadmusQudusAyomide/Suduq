@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import AppShell from './components/AppShell';
 import Dashboard from './pages/Dashboard';
+import AboutPage from './pages/AboutPage';
 import ImageCompressPage from './pages/ImageCompressPage';
 import ImageResizePage from './pages/ImageResizePage';
 import ImageYoutubeBannerPage from './pages/ImageYoutubeBannerPage';
@@ -18,6 +19,7 @@ import UrlToolsPage from './pages/UrlToolsPage';
 import PasswordGeneratorPage from './pages/PasswordGeneratorPage';
 import UuidGeneratorPage from './pages/UuidGeneratorPage';
 import HashGeneratorPage from './pages/HashGeneratorPage';
+import ParaphraserPage from './pages/ParaphraserPage';
 import VideoDownloaderPage from './pages/VideoDownloaderPage';
 import UtilityToolPage from './pages/UtilityToolPage';
 import CategoryPage from './pages/CategoryPage';
@@ -42,6 +44,8 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Dashboard />} />
+          <Route path="about" element={<AboutPage />} />
+          <Route path="paraphraser" element={<Navigate to="/tools/text/paraphraser" replace />} />
           <Route path="tools">
             <Route index element={<Navigate to="/tools/images" replace />} />
             <Route path="images">
@@ -64,6 +68,7 @@ export default function App() {
               <Route path="password" element={<PasswordGeneratorPage />} />
               <Route path="uuid" element={<UuidGeneratorPage />} />
               <Route path="hash" element={<HashGeneratorPage />} />
+              <Route path="paraphraser" element={<ParaphraserPage />} />
             </Route>
             <Route path="video">
               <Route index element={<CategoryPage categoryKey="video" />} />

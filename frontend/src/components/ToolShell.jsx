@@ -17,7 +17,7 @@ export default function ToolShell({
   rightClassName = ''
 }) {
   return (
-    <section className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
+    <section className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
       <Card>
         <CardHeader>
           {categoryLabel ? <Badge className="w-fit">{categoryLabel}</Badge> : null}
@@ -38,12 +38,12 @@ export default function ToolShell({
 
       <Card className={rightClassName}>
         <CardHeader>
-          <div className="flex items-center justify-between gap-3">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
               <CardTitle className="text-lg">{rightTitle}</CardTitle>
               <CardDescription>{rightDescription}</CardDescription>
             </div>
-            {rightHeaderAction ? <div>{rightHeaderAction}</div> : null}
+            {rightHeaderAction ? <div className="shrink-0">{rightHeaderAction}</div> : null}
           </div>
         </CardHeader>
         <CardContent className="space-y-4">

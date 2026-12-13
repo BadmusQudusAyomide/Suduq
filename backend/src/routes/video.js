@@ -83,6 +83,11 @@ function getPlatformPreset(platform) {
   return platformPresets[platform] || platformPresets.youtube;
 }
 
+function getCookiesFile(platform) {
+  const perPlatform = process.env[`YTDLP_COOKIES_${platform.toUpperCase()}`];
+  return perPlatform || process.env.YTDLP_COOKIES_FILE || null;
+}
+
 function serializeJob(job) {
   if (!job) {
     return null;
@@ -184,6 +189,12 @@ async function startJob(job) {
       ytDlpArguments.push('--ffmpeg-location', ffmpegPath);
     }
 
+    const cookiesFile = getCookiesFile(job.platform);
+
+    if (cookiesFile) {
+      ytDlpArguments.push('--cookies', cookiesFile);
+    }
+
     writeJob(job, {
       title: info?.title || job.preset.label,
       status: 'downloading',
@@ -260,9 +271,13 @@ async function startJob(job) {
     if (error?.name === 'AbortError') {
       writeJob(job, { status: 'cancelled', error: 'Download cancelled.' });
     } else {
+      const rawMessage = error instanceof Error ? error.message : 'Video download failed.';
+      const needsLogin = /empty media response|login required|rate-limit|not granting access/i.test(rawMessage);
       writeJob(job, {
         status: 'failed',
-        error: error instanceof Error ? error.message : 'Video download failed.'
+        error: needsLogin
+          ? 'Instagram is blocking anonymous access to this post. It now requires a logged-in session for most reels/posts — configure YTDLP_COOKIES_INSTAGRAM (or YTDLP_COOKIES_FILE) on the server with a valid cookies.txt to fix this.'
+          : rawMessage
       });
     }
 

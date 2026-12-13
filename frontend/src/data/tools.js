@@ -294,6 +294,20 @@ export const imageTools = [
 export const textTools = [
   createTool(
     {
+      key: 'paraphraser',
+      label: 'Paraphraser',
+      description: 'Rewrite text for clarity, tone, and style using AI.',
+      path: '/tools/text/paraphraser',
+      featured: true,
+      keywords: ['paraphrase', 'rewrite', 'reword', 'rephrase', 'summarize', 'grammar', 'ai writer']
+    },
+    'text',
+    'server',
+    [],
+    defaultOutput('Rewritten text')
+  ),
+  createTool(
+    {
       key: 'counter',
       label: 'Counter',
       description: 'Count words, characters, sentences, and lines.',
@@ -1314,6 +1328,10 @@ export function getToolsByCategory(category) {
   return toolRegistry.filter((tool) => tool.category === category);
 }
 
+export function getFeaturedTools() {
+  return toolRegistry.filter((tool) => tool.featured);
+}
+
 export function searchTools(query) {
   const normalized = query.trim().toLowerCase();
 
@@ -1322,8 +1340,7 @@ export function searchTools(query) {
   }
 
   return toolRegistry.filter((tool) => {
-    return [tool.label, tool.description, tool.category].some((value) =>
-      value.toLowerCase().includes(normalized)
-    );
+    const haystack = [tool.label, tool.description, tool.category, ...(tool.keywords || [])];
+    return haystack.some((value) => value.toLowerCase().includes(normalized));
   });
 }
