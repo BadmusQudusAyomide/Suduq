@@ -10,6 +10,7 @@ import { getTemplate, listTemplates } from '../projects/templates.js';
 import { extractDocxHtml, extractPages } from '../rag/extract.js';
 import { enqueueSource } from '../rag/queue.js';
 import { RAG_CONFIG } from '../rag/config.js';
+import { buildProjectDocx } from '../export/docx.js';
 
 const router = Router();
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
@@ -245,6 +246,18 @@ router.get('/:projectId', loadOwnedProject, async (req, res) => {
   );
 
   res.json({ project: req.project, chapters: rows });
+});
+
+router.get('/:projectId/export/docx', loadOwnedProject, async (req, res) => {
+  const pool = getPool();
+  const [chapters, references] = await Promise.all([
+    pool.query('SELECT title, content_text FROM chapters WHERE project_id = $1 ORDER BY position', [req.project.id]),
+    pool.query('SELECT title, authors, year, doi, url FROM "references" WHERE project_id = $1', [req.project.id])
+  ]);
+  const { buffer, fileName } = await buildProjectDocx({ project: req.project, chapters: chapters.rows, references: references.rows });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+  res.send(buffer);
 });
 
 router.patch('/:projectId', loadOwnedProject, validateBody(updateProjectSchema), async (req, res) => {

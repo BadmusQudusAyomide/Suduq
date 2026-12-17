@@ -63,6 +63,15 @@ export async function importProject(file, metadata) {
   return response.json();
 }
 
+export async function downloadProjectDocx(projectId) {
+  const response = await fetch(apiUrl(`/api/agent/projects/${projectId}/export/docx`), { credentials: 'include' });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new ApiError(body.message || 'Could not build the document.', response.status);
+  }
+  return { blob: await response.blob(), fileName: response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/)?.[1] || 'suduq-project.docx' };
+}
+
 /** Streams NDJSON (used for the agent chat endpoint). */
 export async function streamAgentChat(projectId, payload, { signal, onEvent } = {}) {
   const response = await fetch(apiUrl(`/api/agent/projects/${projectId}/agent`), {

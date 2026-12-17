@@ -10,6 +10,7 @@ import {
   BookOpenCheck,
   Check,
   ClipboardList,
+  Download,
   GraduationCap,
   ListChecks,
   LoaderCircle,
@@ -25,7 +26,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Textarea } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { Skeleton } from '../ui/misc';
-import { agentApi, streamAgentChat } from '../lib/api';
+import { agentApi, downloadProjectDocx, streamAgentChat } from '../lib/api';
 import SourcesPanel from '../components/SourcesPanel';
 import CitationViewer from '../components/CitationViewer';
 
@@ -284,6 +285,7 @@ export default function WorkspacePage() {
   const [citation, setCitation] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [documentCollapsed, setDocumentCollapsed] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const saveTimerRef = useRef(null);
 
   const activeChapter = useMemo(() => chapters.find((c) => c.id === activeChapterId), [chapters, activeChapterId]);
@@ -384,6 +386,24 @@ export default function WorkspacePage() {
     }
   }, [activeChapterId, projectId]);
 
+  const exportDocx = useCallback(async () => {
+    setExporting(true);
+    try {
+      const result = await downloadProjectDocx(projectId);
+      const url = URL.createObjectURL(result.blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = result.fileName;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success('Finished document downloaded.');
+    } catch (error) {
+      toast.error(error.message || 'Could not build the document.');
+    } finally {
+      setExporting(false);
+    }
+  }, [projectId]);
+
   if (!project) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -406,7 +426,7 @@ export default function WorkspacePage() {
             <GraduationCap size={16} className="text-sq-accent lg:hidden" />
             <p className="font-medium text-sq-text">{activeChapter?.title || 'Select a chapter'}</p>
           </div>
-          <div className="flex items-center gap-2"><Button variant="ghost" size="sm" aria-label="Collapse document view" onClick={() => setDocumentCollapsed(true)}><PanelLeftClose size={16} /></Button><Button variant="secondary" size="sm" onClick={() => setShowSources(true)}><BookOpenCheck size={14} /> Sources</Button><Badge variant={saveStatus === 'saved' ? 'success' : saveStatus === 'saving' ? 'muted' : 'warning'}>
+          <div className="flex items-center gap-2"><Button variant="ghost" size="sm" aria-label="Collapse document view" onClick={() => setDocumentCollapsed(true)}><PanelLeftClose size={16} /></Button><Button variant="secondary" size="sm" onClick={() => setShowSources(true)}><BookOpenCheck size={14} /> Sources</Button><Button variant="secondary" size="sm" onClick={exportDocx} disabled={exporting}><Download size={14} /> {exporting ? 'Building…' : 'Download DOCX'}</Button><Badge variant={saveStatus === 'saved' ? 'success' : saveStatus === 'saving' ? 'muted' : 'warning'}>
             {saveStatus === 'saved' ? <Check size={12} /> : <LoaderCircle size={12} className="animate-spin" />}
             {saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Offline — will retry'}
           </Badge></div>
