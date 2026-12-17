@@ -444,3 +444,8 @@ when creating a project, paste one or more existing chapters, and the text is sa
 into editable chapter records for the agent to review and extend. A future import flow can
 accept a whole DOCX/PDF and split it automatically; the current safe flow asks the student to
 confirm chapter boundaries.
+
+The project home screen also supports direct existing-document import. PDF, DOCX, TXT, and
+Markdown uploads are extracted server-side; headings such as `Chapter 1` are used to split the
+document into editable chapters, with a single editable chapter used when no headings are
+detected. Scanned PDFs return the existing OCR-not-supported message.

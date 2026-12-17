@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../ui/Dialog';
 import { Badge } from '../ui/Badge';
 import { EmptyState, Stepper } from '../ui/misc';
-import { agentApi } from '../lib/api';
+import { agentApi, importProject } from '../lib/api';
 
 const CITATION_STYLES = [
   { value: 'apa7', label: 'APA 7th edition' },
@@ -24,6 +24,7 @@ function CreateProjectWizard({ onCreated }) {
   const [templates, setTemplates] = useState([]);
   const [busy, setBusy] = useState(false);
   const [startMode, setStartMode] = useState('fresh');
+  const [existingFile, setExistingFile] = useState(null);
   const [form, setForm] = useState({
     title: '',
     level: '',
@@ -63,7 +64,7 @@ function CreateProjectWizard({ onCreated }) {
       toast.error('Give your project a title first.');
       return;
     }
-    if (startMode === 'existing' && !form.existingChapters.some((chapter) => chapter.title.trim() && chapter.content.trim())) {
+    if (startMode === 'existing' && !existingFile && !form.existingChapters.some((chapter) => chapter.title.trim() && chapter.content.trim())) {
       toast.error('Add the title and text for at least one existing chapter.');
       return;
     }
@@ -71,11 +72,10 @@ function CreateProjectWizard({ onCreated }) {
     setBusy(true);
 
     try {
-      const { project } = await agentApi.post('/api/agent/projects', {
-        ...form,
-        existingChapters: startMode === 'existing' ? form.existingChapters.filter((chapter) => chapter.title.trim() || chapter.content.trim()) : undefined,
-        deadline: form.deadline || undefined
-      });
+      const result = existingFile
+        ? await importProject(existingFile, { ...form, existingChapters: undefined, deadline: form.deadline || undefined })
+        : await agentApi.post('/api/agent/projects', { ...form, existingChapters: startMode === 'existing' ? form.existingChapters.filter((chapter) => chapter.title.trim() || chapter.content.trim()) : undefined, deadline: form.deadline || undefined });
+      const { project } = result;
       toast.success('Project created');
       setOpen(false);
       onCreated(project);
@@ -171,7 +171,13 @@ function CreateProjectWizard({ onCreated }) {
                   </button>
                 ))}
               </div> : <div className="space-y-3">
-                <p className="text-sm text-sq-text-secondary">Your text will be saved as editable chapters. The agent can review, improve, and continue from where you stopped.</p>
+                <p className="text-sm text-sq-text-secondary">Upload your existing report, or paste selected chapters. The agent will keep the text editable and continue from where you stopped.</p>
+                <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-sq-accent/60 bg-sq-accent/5 px-4 text-center hover:bg-sq-accent/10">
+                  <span className="font-medium text-sq-text">{existingFile ? existingFile.name : 'Upload your existing document'}</span>
+                  <span className="mt-1 text-xs text-sq-text-secondary">PDF, DOCX, TXT, or Markdown · up to 15 MB</span>
+                  <input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" className="sr-only" onChange={(event) => setExistingFile(event.target.files?.[0] || null)} />
+                </label>
+                {existingFile ? <p className="text-xs text-sq-text-muted">The document will be split into chapters automatically when headings such as “Chapter 1” are found.</p> : null}
                 {form.existingChapters.map((chapter, index) => <div key={index} className="space-y-2 rounded-xl border border-sq-border p-3">
                   <Input value={chapter.title} onChange={updateExistingChapter(index, 'title')} placeholder="Chapter title" aria-label={`Chapter ${index + 1} title`} />
                   <textarea value={chapter.content} onChange={updateExistingChapter(index, 'content')} placeholder="Paste your existing chapter text here..." aria-label={`Chapter ${index + 1} content`} className="min-h-32 w-full rounded-xl border border-sq-border bg-sq-surface px-3 py-2 text-sm text-sq-text placeholder:text-sq-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sq-accent" />

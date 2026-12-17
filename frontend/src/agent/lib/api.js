@@ -51,6 +51,18 @@ export async function uploadSources(projectId, files) {
   return response.json();
 }
 
+export async function importProject(file, metadata) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('metadata', JSON.stringify(metadata));
+  const response = await fetch(apiUrl('/api/agent/projects/import'), { method: 'POST', credentials: 'include', body: form });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new ApiError(body.message || 'Project import failed.', response.status);
+  }
+  return response.json();
+}
+
 /** Streams NDJSON (used for the agent chat endpoint). */
 export async function streamAgentChat(projectId, payload, { signal, onEvent } = {}) {
   const response = await fetch(apiUrl(`/api/agent/projects/${projectId}/agent`), {

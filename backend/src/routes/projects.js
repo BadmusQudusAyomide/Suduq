@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { z } from 'zod';
 import { getPool, withTransaction } from '../db/pool.js';
 import { requireDatabase } from '../middleware/requireDatabase.js';
@@ -6,8 +7,10 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { loadOwnedProject } from '../middleware/loadProject.js';
 import { validateBody } from '../middleware/validate.js';
 import { getTemplate, listTemplates } from '../projects/templates.js';
+import { extractPages } from '../rag/extract.js';
 
 const router = Router();
+const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
 
 router.use(requireDatabase);
 router.use(requireAuth);
@@ -30,8 +33,77 @@ const createProjectSchema = z.object({
 
 const updateProjectSchema = createProjectSchema.partial();
 
+function sourceType(file) {
+  const name = file.originalname.toLowerCase();
+  return file.mimetype === 'application/pdf' || name.endsWith('.pdf') ? 'pdf'
+    : file.mimetype.includes('wordprocessingml') || name.endsWith('.docx') ? 'docx'
+      : file.mimetype === 'text/markdown' || name.endsWith('.md') ? 'md'
+        : file.mimetype === 'text/plain' || name.endsWith('.txt') ? 'txt' : null;
+}
+
+function chaptersFromPages(pages, fallbackTitle) {
+  const chapters = [];
+  let current = null;
+  const headingPattern = /^(chapter\s+(?:[0-9]+|[ivxlcdm]+)\b.*|(?:abstract|introduction|background|literature review|methodology|methods|results|discussion|conclusion|recommendations|references|appendix)\s*)$/i;
+  for (const page of pages) {
+    for (const line of page.text.split(/\n+/).map((item) => item.trim()).filter(Boolean)) {
+      if (headingPattern.test(line) && line.length <= 180) {
+        if (current?.content.trim()) chapters.push(current);
+        current = { title: line, content: '' };
+      } else if (!current) {
+        current = { title: fallbackTitle, content: '' };
+      }
+      current.content += `${current.content ? '\n' : ''}${line}`;
+    }
+  }
+  if (current?.content.trim()) chapters.push(current);
+  return chapters.length ? chapters.slice(0, 20) : [{ title: fallbackTitle, content: '' }];
+}
+
 router.get('/templates', (_req, res) => {
   res.json({ templates: listTemplates() });
+});
+
+router.post('/import', importUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'Choose a PDF, DOCX, TXT, or Markdown document.' });
+  const type = sourceType(req.file);
+  if (!type) return res.status(415).json({ message: 'Only PDF, DOCX, TXT, and Markdown documents are supported.' });
+
+  let metadata;
+  try {
+    metadata = JSON.parse(req.body.metadata || '{}');
+  } catch {
+    return res.status(400).json({ message: 'Invalid project details.' });
+  }
+  const parsed = createProjectSchema.pick({ title: true, level: true, department: true, institution: true, topic: true, citationStyle: true, deadline: true, supervisorName: true }).safeParse(metadata);
+  if (!parsed.success) return res.status(400).json({ message: 'Add a valid project title and details before uploading.' });
+
+  try {
+    const pages = await extractPages(req.file.buffer, type);
+    const chapters = chaptersFromPages(pages, metadata.title || req.file.originalname.replace(/\.[^.]+$/, ''));
+    const project = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO projects (owner_id, title, level, department, institution, topic, citation_style, deadline, supervisor_name, template_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'imported') RETURNING *`,
+        [req.user.id, metadata.title, metadata.level || null, metadata.department || null, metadata.institution || null, metadata.topic || null, metadata.citationStyle || 'apa7', metadata.deadline || null, metadata.supervisorName || null]
+      );
+      const created = rows[0];
+      for (let index = 0; index < chapters.length; index += 1) {
+        await client.query(
+          `INSERT INTO chapters (project_id, position, title, guidance, content_text) VALUES ($1, $2, $3, $4, $5)`,
+          [created.id, index, chapters[index].title, 'Imported from the student\'s existing document. Review and continue developing this chapter.', chapters[index].content]
+        );
+      }
+      await client.query(
+        `INSERT INTO activity_log (project_id, user_id, action, metadata) VALUES ($1, $2, 'project_imported', $3)`,
+        [created.id, req.user.id, JSON.stringify({ fileName: req.file.originalname, chapterCount: chapters.length })]
+      );
+      return created;
+    });
+    return res.status(201).json({ project, chapterCount: chapters.length });
+  } catch (error) {
+    return res.status(422).json({ message: error.message || 'Could not import this document.' });
+  }
 });
 
 router.get('/', async (req, res) => {
