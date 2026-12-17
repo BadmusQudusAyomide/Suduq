@@ -177,8 +177,15 @@ function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) 
   );
 
   return (
-    <aside className="flex w-full flex-col border-l border-sq-border lg:w-96">
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-sq-border p-3">
+    <aside className="flex min-h-0 h-[48dvh] w-full shrink-0 flex-col border-t border-sq-border bg-sq-bg lg:h-full lg:w-[380px] lg:border-l lg:border-t-0">
+      <div className="flex shrink-0 items-center justify-between border-b border-sq-border px-4 py-3">
+        <div>
+          <p className="text-sm font-semibold text-sq-text">Project agent</p>
+          <p className="text-xs text-sq-text-muted">Your writing assistant</p>
+        </div>
+        <Sparkles size={16} className="text-sq-accent" />
+      </div>
+      <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-sq-border px-3 py-2">
         {QUICK_ACTIONS.map((action) => {
           const Icon = action.icon;
           return (
@@ -194,7 +201,7 @@ function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) 
           );
         })}
       </div>
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {messages.map((message, index) => (
           <div
             key={index}
@@ -214,7 +221,7 @@ function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) 
         ) : null}
       </div>
       <form
-        className="flex items-end gap-2 border-t border-sq-border p-3"
+        className="flex shrink-0 items-end gap-2 border-t border-sq-border bg-sq-bg p-3"
         onSubmit={(event) => {
           event.preventDefault();
           send(input);
@@ -325,11 +332,11 @@ export default function WorkspacePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-sq-bg lg:flex-row">
       <OutlineSidebar project={project} chapters={chapters} activeChapterId={activeChapterId} onSelect={setActiveChapterId} />
 
-      <main className="flex-1 overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-sq-border bg-sq-bg/95 px-6 py-3 backdrop-blur">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="z-10 flex shrink-0 items-center justify-between border-b border-sq-border bg-sq-bg/95 px-4 py-3 backdrop-blur sm:px-6">
           <div className="flex items-center gap-2">
             <GraduationCap size={16} className="text-sq-accent lg:hidden" />
             <p className="font-medium text-sq-text">{activeChapter?.title || 'Select a chapter'}</p>
@@ -339,8 +346,8 @@ export default function WorkspacePage() {
             {saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Offline — will retry'}
           </Badge></div>
         </div>
-        <div className="bg-sq-surface-2 px-3 py-4 sm:px-6 sm:py-8">
-          <article className="mx-auto min-h-[calc(100vh-7rem)] max-w-[8.5in] bg-sq-bg px-6 py-8 shadow-sm ring-1 ring-sq-border/70 sm:px-14 sm:py-14">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-sq-surface-2 px-3 py-4 sm:px-6 sm:py-8">
+          <article className="mx-auto min-h-[calc(100dvh-8rem)] max-w-[8.5in] bg-sq-bg px-6 py-8 shadow-sm ring-1 ring-sq-border/70 sm:px-14 sm:py-14">
             {editor ? <EditorContent editor={editor} /> : null}
           </article>
         </div>
