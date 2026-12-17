@@ -23,6 +23,7 @@ function CreateProjectWizard({ onCreated }) {
   const [step, setStep] = useState(0);
   const [templates, setTemplates] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [startMode, setStartMode] = useState('fresh');
   const [form, setForm] = useState({
     title: '',
     level: '',
@@ -32,7 +33,8 @@ function CreateProjectWizard({ onCreated }) {
     citationStyle: 'apa7',
     deadline: '',
     supervisorName: '',
-    templateKey: 'blank'
+    templateKey: 'blank',
+    existingChapters: [{ title: 'Chapter 1', content: '' }]
   });
 
   useEffect(() => {
@@ -46,9 +48,23 @@ function CreateProjectWizard({ onCreated }) {
 
   const update = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
 
+  const updateExistingChapter = (index, key) => (event) => setForm((prev) => ({
+    ...prev,
+    existingChapters: prev.existingChapters.map((chapter, chapterIndex) => chapterIndex === index ? { ...chapter, [key]: event.target.value } : chapter)
+  }));
+
+  const addExistingChapter = () => setForm((prev) => ({
+    ...prev,
+    existingChapters: [...prev.existingChapters, { title: `Chapter ${prev.existingChapters.length + 1}`, content: '' }]
+  }));
+
   const handleCreate = async () => {
     if (!form.title.trim()) {
       toast.error('Give your project a title first.');
+      return;
+    }
+    if (startMode === 'existing' && !form.existingChapters.some((chapter) => chapter.title.trim() && chapter.content.trim())) {
+      toast.error('Add the title and text for at least one existing chapter.');
       return;
     }
 
@@ -57,6 +73,7 @@ function CreateProjectWizard({ onCreated }) {
     try {
       const { project } = await agentApi.post('/api/agent/projects', {
         ...form,
+        existingChapters: startMode === 'existing' ? form.existingChapters.filter((chapter) => chapter.title.trim() || chapter.content.trim()) : undefined,
         deadline: form.deadline || undefined
       });
       toast.success('Project created');
@@ -132,29 +149,35 @@ function CreateProjectWizard({ onCreated }) {
                 </div>
               </div>
               <Button className="w-full" onClick={() => setStep(1)} disabled={!form.title.trim()}>
-                Next: choose a template
+                Next: choose how to begin
               </Button>
             </>
           ) : (
             <>
-              <div className="grid gap-2">
-                {templates.map((template) => (
-                  <button
-                    key={template.key}
-                    type="button"
-                    onClick={() => setForm((prev) => ({ ...prev, templateKey: template.key }))}
-                    className={`rounded-xl border p-3 text-left transition-colors ${
-                      form.templateKey === template.key ? 'border-sq-accent bg-sq-accent/10' : 'border-sq-border hover:bg-sq-surface-2'
-                    }`}
-                  >
-                    <p className="font-medium text-sq-text">{template.label}</p>
-                    <p className="text-xs text-sq-text-secondary">{template.description}</p>
-                    <Badge variant="muted" className="mt-1">
-                      {template.chapterCount} chapters
-                    </Badge>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[['fresh', 'Start a new project', 'Use a guided chapter outline.'], ['existing', 'Continue existing work', 'Paste chapters you already wrote.']].map(([mode, title, description]) => (
+                  <button key={mode} type="button" onClick={() => setStartMode(mode)} className={`rounded-xl border p-4 text-left transition-colors ${startMode === mode ? 'border-sq-accent bg-sq-accent/10' : 'border-sq-border hover:bg-sq-surface-2'}`}>
+                    <p className="font-medium text-sq-text">{title}</p>
+                    <p className="mt-1 text-xs text-sq-text-secondary">{description}</p>
                   </button>
                 ))}
               </div>
+              {startMode === 'fresh' ? <div className="grid gap-2">
+                {templates.map((template) => (
+                  <button key={template.key} type="button" onClick={() => setForm((prev) => ({ ...prev, templateKey: template.key }))} className={`rounded-xl border p-3 text-left transition-colors ${form.templateKey === template.key ? 'border-sq-accent bg-sq-accent/10' : 'border-sq-border hover:bg-sq-surface-2'}`}>
+                    <p className="font-medium text-sq-text">{template.label}</p>
+                    <p className="text-xs text-sq-text-secondary">{template.description}</p>
+                    <Badge variant="muted" className="mt-1">{template.chapterCount} chapters</Badge>
+                  </button>
+                ))}
+              </div> : <div className="space-y-3">
+                <p className="text-sm text-sq-text-secondary">Your text will be saved as editable chapters. The agent can review, improve, and continue from where you stopped.</p>
+                {form.existingChapters.map((chapter, index) => <div key={index} className="space-y-2 rounded-xl border border-sq-border p-3">
+                  <Input value={chapter.title} onChange={updateExistingChapter(index, 'title')} placeholder="Chapter title" aria-label={`Chapter ${index + 1} title`} />
+                  <textarea value={chapter.content} onChange={updateExistingChapter(index, 'content')} placeholder="Paste your existing chapter text here..." aria-label={`Chapter ${index + 1} content`} className="min-h-32 w-full rounded-xl border border-sq-border bg-sq-surface px-3 py-2 text-sm text-sq-text placeholder:text-sq-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sq-accent" />
+                </div>)}
+                <Button type="button" variant="outline" onClick={addExistingChapter}>Add another chapter</Button>
+              </div>}
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setStep(0)}>
                   Back

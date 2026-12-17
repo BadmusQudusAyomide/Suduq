@@ -21,7 +21,11 @@ const createProjectSchema = z.object({
   citationStyle: z.enum(['apa7', 'harvard', 'ieee', 'mla', 'chicago']).default('apa7'),
   deadline: z.string().optional(),
   supervisorName: z.string().max(200).optional(),
-  templateKey: z.string().max(60).default('blank')
+  templateKey: z.string().max(60).default('blank'),
+  existingChapters: z.array(z.object({
+    title: z.string().min(1).max(300),
+    content: z.string().max(300000)
+  })).max(20).optional()
 });
 
 const updateProjectSchema = createProjectSchema.partial();
@@ -65,11 +69,15 @@ router.post('/', validateBody(createProjectSchema), async (req, res) => {
 
     const created = rows[0];
 
-    for (let i = 0; i < template.chapters.length; i += 1) {
-      const chapter = template.chapters[i];
+    const chapters = body.existingChapters?.length
+      ? body.existingChapters.map((chapter) => ({ title: chapter.title, guidance: 'Imported existing work. Review and continue developing this chapter.', content: chapter.content }))
+      : template.chapters.map((chapter) => ({ title: chapter.title, guidance: chapter.guidance || null, content: '' }));
+
+    for (let i = 0; i < chapters.length; i += 1) {
+      const chapter = chapters[i];
       await client.query(
-        `INSERT INTO chapters (project_id, position, title, guidance) VALUES ($1, $2, $3, $4)`,
-        [created.id, i, chapter.title, chapter.guidance || null]
+        `INSERT INTO chapters (project_id, position, title, guidance, content_text) VALUES ($1, $2, $3, $4, $5)`,
+        [created.id, i, chapter.title, chapter.guidance || null, chapter.content]
       );
     }
 

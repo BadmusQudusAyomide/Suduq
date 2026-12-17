@@ -41,10 +41,11 @@ export const ACCESS_COOKIE_NAME = 'sq_access';
 export const REFRESH_COOKIE_NAME = 'sq_refresh';
 
 export function cookieOptions(maxAgeMs) {
+  const isProduction = process.env.NODE_ENV === 'production';
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax',
     maxAge: maxAgeMs,
     path: '/'
   };

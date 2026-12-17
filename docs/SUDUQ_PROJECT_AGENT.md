@@ -438,3 +438,9 @@ and source uploads use the larger configured source limit. Authentication,
 ownership checks, request rate limits, concurrency limits, daily/global safety
 caps, and provider costs still apply. Set it to `false` to restore the normal
 credit/paywall behavior before charging users.
+
+Existing work can be continued from the project home screen: choose `Continue existing work`
+when creating a project, paste one or more existing chapters, and the text is saved directly
+into editable chapter records for the agent to review and extend. A future import flow can
+accept a whole DOCX/PDF and split it automatically; the current safe flow asks the student to
+confirm chapter boundaries.
