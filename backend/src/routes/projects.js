@@ -8,6 +8,8 @@ import { loadOwnedProject } from '../middleware/loadProject.js';
 import { validateBody } from '../middleware/validate.js';
 import { getTemplate, listTemplates } from '../projects/templates.js';
 import { extractPages } from '../rag/extract.js';
+import { enqueueSource } from '../rag/queue.js';
+import { RAG_CONFIG } from '../rag/config.js';
 
 const router = Router();
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
@@ -81,6 +83,7 @@ router.post('/import', importUpload.single('file'), async (req, res) => {
   try {
     const pages = await extractPages(req.file.buffer, type);
     const chapters = chaptersFromPages(pages, metadata.title || req.file.originalname.replace(/\.[^.]+$/, ''));
+    let sourceId;
     const project = await withTransaction(async (client) => {
       const { rows } = await client.query(
         `INSERT INTO projects (owner_id, title, level, department, institution, topic, citation_style, deadline, supervisor_name, template_key)
@@ -94,13 +97,25 @@ router.post('/import', importUpload.single('file'), async (req, res) => {
           [created.id, index, chapters[index].title, 'Imported from the student\'s existing document. Review and continue developing this chapter.', chapters[index].content]
         );
       }
+      const source = await client.query(
+        `INSERT INTO source_documents (user_id, project_id, title, type, file_name, file_size, file_data, original_file_data, file_mime_type, status, embedding_model)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, 'queued', $9) RETURNING id`,
+        [req.user.id, created.id, metadata.title, type, req.file.originalname, req.file.size, req.file.buffer, req.file.mimetype, RAG_CONFIG.embeddingModel]
+      );
+      sourceId = source.rows[0].id;
       await client.query(
         `INSERT INTO activity_log (project_id, user_id, action, metadata) VALUES ($1, $2, 'project_imported', $3)`,
         [created.id, req.user.id, JSON.stringify({ fileName: req.file.originalname, chapterCount: chapters.length })]
       );
       return created;
     });
-    return res.status(201).json({ project, chapterCount: chapters.length });
+    enqueueSource(sourceId);
+    return res.status(201).json({
+      project,
+      chapterCount: chapters.length,
+      sourceId,
+      reviewWarnings: ['Please review tables and complex layouts against the original document before editing.']
+    });
   } catch (error) {
     return res.status(422).json({ message: error.message || 'Could not import this document.' });
   }

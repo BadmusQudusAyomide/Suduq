@@ -35,7 +35,7 @@ router.post('/upload', upload.array('files', 20), async (req, res) => {
   for (const file of files) {
     const type = ALLOWED_SOURCE_TYPES.get(file.mimetype) || (file.originalname.toLowerCase().endsWith('.md') ? 'md' : file.originalname.toLowerCase().endsWith('.txt') ? 'txt' : null);
     if (!type) return res.status(415).json({ message: `${file.originalname} is not a supported source type.` });
-    const { rows } = await pool.query(`INSERT INTO source_documents (user_id,project_id,title,type,file_name,file_size,file_data,status,embedding_model) VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',$8) RETURNING id,title,status`, [req.user.id, req.project.id, file.originalname.replace(/\.[^.]+$/, ''), type, file.originalname, file.size, file.buffer, RAG_CONFIG.embeddingModel]);
+    const { rows } = await pool.query(`INSERT INTO source_documents (user_id,project_id,title,type,file_name,file_size,file_data,original_file_data,file_mime_type,status,embedding_model) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'queued',$10) RETURNING id,title,status`, [req.user.id, req.project.id, file.originalname.replace(/\.[^.]+$/, ''), type, file.originalname, file.size, file.buffer, file.buffer, file.mimetype, RAG_CONFIG.embeddingModel]);
     created.push(rows[0]);
     enqueueSource(rows[0].id);
   }
@@ -65,6 +65,14 @@ router.get('/:sourceId/passages', async (req, res) => {
   const pageStart = Number(req.query.pageStart) || 1;
   const pageEnd = Number(req.query.pageEnd) || pageStart;
   res.json({ passages: await readPassage({ userId: req.user.id, projectId: req.project.id, documentId: req.params.sourceId, pageStart, pageEnd }) });
+});
+
+router.get('/:sourceId/file', async (req, res) => {
+  const { rows } = await getPool().query('SELECT file_name, file_mime_type, original_file_data FROM source_documents WHERE id = $1 AND user_id = $2 AND project_id = $3', [req.params.sourceId, req.user.id, req.project.id]);
+  if (!rows[0]?.original_file_data) return res.status(404).json({ message: 'Original document is not available.' });
+  res.type(rows[0].file_mime_type || 'application/octet-stream');
+  res.setHeader('Content-Disposition', `inline; filename="${String(rows[0].file_name || 'source').replace(/[^\w. -]/g, '_')}"`);
+  res.send(rows[0].original_file_data);
 });
 
 router.get('/:sourceId/summary', async (req, res) => {

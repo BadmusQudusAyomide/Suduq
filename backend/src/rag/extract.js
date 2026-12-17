@@ -6,8 +6,16 @@ export async function extractPages(buffer, type) {
   }
   if (type === 'docx') {
     const mammoth = await import('mammoth');
-    const result = await mammoth.extractRawText({ buffer });
-    const text = cleanPageText(result.value);
+    const result = await mammoth.convertToHtml({ buffer });
+    const text = cleanPageText(result.value
+      .replace(/<tr[^>]*>/gi, '\n')
+      .replace(/<\/(?:tr|p|h[1-6]|li|table)[^>]*>/gi, '\n')
+      .replace(/<\/(?:td|th)[^>]*>/gi, ' | ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>'));
     const words = text.split(/\s+/);
     const pages = [];
     for (let i = 0; i < words.length; i += 650) pages.push({ page: pages.length + 1, text: words.slice(i, i + 650).join(' ') });

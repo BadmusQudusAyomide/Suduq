@@ -77,6 +77,7 @@ function CreateProjectWizard({ onCreated }) {
         : await agentApi.post('/api/agent/projects', { ...form, existingChapters: startMode === 'existing' ? form.existingChapters.filter((chapter) => chapter.title.trim() || chapter.content.trim()) : undefined, deadline: form.deadline || undefined });
       const { project } = result;
       toast.success('Project created');
+      if (existingFile && result.reviewWarnings?.length) toast.info(result.reviewWarnings[0]);
       setOpen(false);
       onCreated(project);
     } catch (error) {
