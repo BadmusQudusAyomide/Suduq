@@ -1,11 +1,11 @@
 import { Router } from 'express';
+import { completeText } from '../llm/provider.js';
+import { maskProtectedSpans, restoreProtectedSpans, PLACEHOLDER_INSTRUCTION } from '../text/protectedSpans.js';
 
 const router = Router();
 
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MAX_WORDS = 5000;
 const MAX_CHUNK_CHARS = 1500;
-const MAX_RETRIES = 3;
 const MAX_KEEP_WORDS = 30;
 const CHUNK_DELAY_MS = 250;
 const SAFE_CHUNK_TOKENS = 900;
@@ -151,7 +151,7 @@ function buildSystemPrompt(mode, strength, tone, keepWords) {
     'Keep the original language of the text.',
     'Vary sentence length and structure naturally, mixing short and long sentences.',
     'Avoid filler transitions and stacked connectors like "moreover", "furthermore", and "in conclusion". Avoid generic, templated phrasing.',
-    'The text may contain placeholder tokens that look like {{PH0}}, {{PH1}}, and so on. Copy every placeholder token exactly as written, including the braces and the number, without translating, modifying, splitting, or removing it.'
+    PLACEHOLDER_INSTRUCTION
   ];
 
   if (keepWords.length) {
@@ -174,131 +174,21 @@ function buildBaseMessages(mode, strength, tone, keepWords) {
   return messages;
 }
 
-const PROTECTED_PATTERNS = [
-  /\[[0-9]{1,3}\]/g,
-  /\([A-Z][\w.&'-]*(?:\s+(?:et al\.|&|and)\s+[A-Z][\w.&'-]*)*,\s*\d{4}[a-z]?\)/g,
-  /\b[A-Z][a-z]+ \(\d{4}\)/g,
-  /https?:\/\/[^\s)]+/g,
-  /`[^`\n]+`/g,
-  /"[^"\n]{1,200}"/g,
-  /\d+(?:\.\d+)?\s?%/g,
-  /\d+(?:\.\d+)?\s?(?:kg|g|mg|km\/h|km|m|cm|mm|ft|in|lbs?|mph|kph|hz|khz|mhz|ghz|ms|sec|secs|min|mins|hrs?|°c|°f|gb|mb|kb|tb)\b/gi,
-  /\b\d{1,3}(?:,\d{3})+\b/g
-];
-
-function maskProtectedSpans(text) {
-  const placeholders = [];
-  let result = text;
-
-  for (const pattern of PROTECTED_PATTERNS) {
-    result = result.replace(pattern, (match) => {
-      const token = `{{PH${placeholders.length}}}`;
-      placeholders.push({ token, value: match });
-      return token;
-    });
-  }
-
-  return { masked: result, placeholders };
-}
-
-function restoreProtectedSpans(text, placeholders) {
-  let result = text;
-  let missing = false;
-
-  for (const { token, value } of placeholders) {
-    if (result.includes(token)) {
-      result = result.split(token).join(value);
-    } else {
-      missing = true;
-    }
-  }
-
-  return { text: result, missing };
-}
-
-async function callGroqWithRetry(initialPayload, apiKey, signal) {
-  const fallbackModel = process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b';
-  let payload = initialPayload;
-  let usedFallback = false;
-  let attempt = 0;
-
-  while (true) {
-    let response;
-
-    try {
-      response = await fetch(GROQ_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`
-        },
-        body: JSON.stringify(payload),
-        signal
-      });
-    } catch (error) {
-      if (error?.name === 'AbortError') {
-        throw error;
-      }
-      if (attempt >= MAX_RETRIES) {
-        throw new Error('Could not reach the paraphrasing service.');
-      }
-      await sleep(2 ** attempt * 500);
-      attempt += 1;
-      continue;
-    }
-
-    if (response.ok) {
-      return response.json();
-    }
-
-    const retryable = response.status === 429 || response.status >= 500;
-
-    if (!retryable || attempt >= MAX_RETRIES) {
-      let detail = '';
-      try {
-        const body = await response.json();
-        detail = body?.error?.message || '';
-      } catch {
-        // Non-JSON error body, fall back to the generic message below.
-      }
-      throw new Error(detail || `Paraphrasing service returned status ${response.status}.`);
-    }
-
-    if (response.status === 429 && !usedFallback && payload.model !== fallbackModel) {
-      payload = { ...payload, model: fallbackModel };
-      usedFallback = true;
-      stats.fallbackUsed += 1;
-    }
-
-    const retryAfterHeader = response.headers.get('retry-after');
-    const retryAfterMs = retryAfterHeader ? Number(retryAfterHeader) * 1000 : NaN;
-    const backoffMs = Number.isFinite(retryAfterMs) ? retryAfterMs : 2 ** attempt * 500;
-
-    await sleep(backoffMs);
-    attempt += 1;
-  }
-}
-
 async function rewriteWithModel(messages, temperature, apiKey, signal) {
-  const data = await callGroqWithRetry(
-    {
-      model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
-      temperature,
-      reasoning_effort: 'low',
-      max_completion_tokens: 2048,
-      messages
-    },
-    apiKey,
-    signal
-  );
+  const { text, usedFallback } = await completeText({
+    model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    messages,
+    temperature,
+    maxTokens: 2048,
+    signal,
+    apiKey
+  });
 
-  const content = data?.choices?.[0]?.message?.content;
-
-  if (typeof content !== 'string' || !content.trim()) {
-    throw new Error('The paraphrasing service returned an empty result.');
+  if (usedFallback) {
+    stats.fallbackUsed += 1;
   }
 
-  return content.trim();
+  return text;
 }
 
 async function rewriteChunkSafely(chunkText, baseMessages, temperature, apiKey, signal) {

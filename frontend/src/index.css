@@ -54,3 +54,65 @@ a {
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
+
+/* --- Suduq Project Agent: scoped theme ---
+   Everything under .sq-agent gets its own palette via CSS variables, so the
+   rest of the site is completely unaffected. Dark by default; data-theme="light"
+   or data-theme="system" (resolved at runtime) switch it. */
+.sq-agent {
+  color-scheme: dark;
+  --sq-bg: 222 26% 7%;
+  --sq-surface: 222 22% 10%;
+  --sq-surface-2: 222 18% 14%;
+  --sq-border: 222 15% 20%;
+  --sq-text-primary: 210 20% 96%;
+  --sq-text-secondary: 215 14% 75%;
+  --sq-text-muted: 215 12% 55%;
+  --sq-accent: 258 90% 66%;
+  --sq-accent-foreground: 0 0% 100%;
+  --sq-success: 142 70% 45%;
+  --sq-warning: 38 92% 55%;
+  --sq-danger: 0 72% 58%;
+  --sq-diff-add: 142 70% 45%;
+  --sq-diff-remove: 0 72% 58%;
+
+  background: hsl(var(--sq-bg));
+  color: hsl(var(--sq-text-primary));
+  min-height: 100vh;
+}
+
+.sq-agent[data-theme='light'] {
+  color-scheme: light;
+  --sq-bg: 0 0% 100%;
+  --sq-surface: 220 20% 98%;
+  --sq-surface-2: 220 16% 94%;
+  --sq-border: 220 13% 88%;
+  --sq-text-primary: 222 30% 12%;
+  --sq-text-secondary: 220 10% 35%;
+  --sq-text-muted: 220 8% 50%;
+  --sq-accent: 258 85% 55%;
+  --sq-accent-foreground: 0 0% 100%;
+  --sq-success: 142 60% 35%;
+  --sq-warning: 38 85% 45%;
+  --sq-danger: 0 65% 48%;
+  --sq-diff-add: 142 60% 35%;
+  --sq-diff-remove: 0 65% 48%;
+}
+
+.sq-agent,
+.sq-agent * {
+  border-color: hsl(var(--sq-border));
+}
+
+.sq-agent ::selection {
+  background: hsl(var(--sq-accent));
+  color: hsl(var(--sq-accent-foreground));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sq-agent * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Coffee, Search, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, Coffee, GraduationCap, Search, Sparkles, UserRound } from 'lucide-react';
 import { categories, getToolsByCategory, getFeaturedTools } from '../lib/tool-registry';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -21,6 +21,33 @@ export default function Dashboard() {
 
   return (
     <div className="grid gap-4">
+      <Card className="overflow-hidden border-none bg-[#0e1116] text-white">
+        <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/10">
+              <GraduationCap size={22} />
+            </div>
+            <div className="space-y-1.5">
+              <Badge className="w-fit gap-1 bg-white/15 text-white">
+                <Sparkles size={12} />
+                New product
+              </Badge>
+              <CardTitle className="text-xl text-white">Suduq Project Agent</CardTitle>
+              <CardDescription className="max-w-xl text-white/70">
+                Plan, write, and defend your final-year project or thesis with an AI coach that never fabricates
+                citations and never writes it for you. Its own dark workspace, separate from the tools above.
+              </CardDescription>
+            </div>
+          </div>
+          <Button asChild className="shrink-0 bg-white text-[#0e1116] hover:bg-white/90">
+            <Link to="/suduq-project">
+              Open Project Agent
+              <ArrowRight size={16} />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+
       {featuredTools.length ? (
         <div className="grid gap-4 md:grid-cols-2">
           {featuredTools.map((tool) => (

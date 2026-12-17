@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { PanelsTopLeft, Menu, ChevronDown, Coffee, UserRound } from 'lucide-react';
+import { PanelsTopLeft, Menu, ChevronDown, Coffee, GraduationCap, UserRound } from 'lucide-react';
 import { categories, imageTools, textTools, videoTools } from '../lib/tool-registry';
 import { useRecentTools } from '../hooks/useRecentTools';
 import { useFavoritesTools } from '../hooks/useFavoritesTools';
@@ -196,6 +196,21 @@ export default function AppShell() {
               </CardContent>
             </Card>
 
+            <Card className="border-sq-border/0 bg-[#0e1116]">
+              <CardContent className="p-3">
+                <NavLink
+                  to="/suduq-project"
+                  className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-white transition-colors hover:bg-white/10"
+                >
+                  <GraduationCap size={16} />
+                  <span>
+                    <span className="block font-medium">Suduq Project Agent</span>
+                    <span className="block text-xs text-white/60">AI thesis &amp; project coach</span>
+                  </span>
+                </NavLink>
+              </CardContent>
+            </Card>
+
             <Card>
               <CardContent className="space-y-2 p-3">
                 <NavLink
@@ -375,6 +390,14 @@ export default function AppShell() {
                     </div>
 
                     <div className="space-y-2 border-t pt-4">
+                      <NavLink
+                        to="/suduq-project"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center gap-2 rounded-md bg-[#0e1116] px-3 py-2 text-sm text-white"
+                      >
+                        <GraduationCap size={16} />
+                        Suduq Project Agent
+                      </NavLink>
                       <NavLink
                         to="/about"
                         onClick={() => setMobileOpen(false)}

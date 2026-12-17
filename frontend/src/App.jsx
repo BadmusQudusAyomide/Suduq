@@ -1,6 +1,25 @@
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import AppShell from './components/AppShell';
+
+const AgentLayout = lazy(() => import('./agent/AgentLayout'));
+const RequireAgentAuth = lazy(() => import('./agent/components/RequireAgentAuth'));
+const AgentAppShell = lazy(() => import('./agent/components/AgentAppShell'));
+const HomePage = lazy(() => import('./agent/pages/HomePage'));
+const LoginPage = lazy(() => import('./agent/pages/LoginPage'));
+const SignupPage = lazy(() => import('./agent/pages/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('./agent/pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./agent/pages/ResetPasswordPage'));
+const TemplatesPage = lazy(() => import('./agent/pages/TemplatesPage'));
+const PricingPage = lazy(() => import('./agent/pages/PricingPage'));
+const BillingPage = lazy(() => import('./agent/pages/BillingPage'));
+const SettingsPage = lazy(() => import('./agent/pages/SettingsPage'));
+const AdminPage = lazy(() => import('./agent/pages/AdminPage'));
+const WorkspacePage = lazy(() => import('./agent/pages/WorkspacePage'));
+
+function AgentSuspenseFallback() {
+  return <div className="min-h-screen bg-[#0e1116]" />;
+}
 import Dashboard from './pages/Dashboard';
 import AboutPage from './pages/AboutPage';
 import ImageCompressPage from './pages/ImageCompressPage';
@@ -42,6 +61,31 @@ export default function App() {
     <>
       <ScrollToTop />
       <Routes>
+        <Route path="project-agent" element={<Navigate to="/suduq-project" replace />} />
+        <Route
+          path="suduq-project/*"
+          element={
+            <Suspense fallback={<AgentSuspenseFallback />}>
+              <AgentLayout />
+            </Suspense>
+          }
+        >
+          <Route index element={<HomePage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="signup" element={<SignupPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="templates" element={<TemplatesPage />} />
+          <Route path="pricing" element={<PricingPage />} />
+          <Route element={<RequireAgentAuth />}>
+            <Route path="p/:projectId" element={<WorkspacePage />} />
+            <Route element={<AgentAppShell />}>
+              <Route path="billing" element={<BillingPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="admin" element={<AdminPage />} />
+            </Route>
+          </Route>
+        </Route>
         <Route element={<AppShell />}>
           <Route index element={<Dashboard />} />
           <Route path="about" element={<AboutPage />} />

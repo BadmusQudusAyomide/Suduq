@@ -1,0 +1,162 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { getPool, withTransaction } from '../db/pool.js';
+import { requireDatabase } from '../middleware/requireDatabase.js';
+import { requireAuth } from '../middleware/requireAuth.js';
+import { loadOwnedProject } from '../middleware/loadProject.js';
+import { validateBody } from '../middleware/validate.js';
+import { getTemplate, listTemplates } from '../projects/templates.js';
+
+const router = Router();
+
+router.use(requireDatabase);
+router.use(requireAuth);
+
+const createProjectSchema = z.object({
+  title: z.string().min(1).max(300),
+  level: z.string().max(50).optional(),
+  department: z.string().max(200).optional(),
+  institution: z.string().max(200).optional(),
+  topic: z.string().max(500).optional(),
+  citationStyle: z.enum(['apa7', 'harvard', 'ieee', 'mla', 'chicago']).default('apa7'),
+  deadline: z.string().optional(),
+  supervisorName: z.string().max(200).optional(),
+  templateKey: z.string().max(60).default('blank')
+});
+
+const updateProjectSchema = createProjectSchema.partial();
+
+router.get('/templates', (_req, res) => {
+  res.json({ templates: listTemplates() });
+});
+
+router.get('/', async (req, res) => {
+  const { rows } = await getPool().query(
+    `SELECT id, title, level, department, topic, citation_style, deadline, status, template_key, created_at, updated_at
+     FROM projects WHERE owner_id = $1 AND status != 'deleted' ORDER BY updated_at DESC`,
+    [req.user.id]
+  );
+
+  res.json({ projects: rows });
+});
+
+router.post('/', validateBody(createProjectSchema), async (req, res) => {
+  const body = req.body;
+  const template = getTemplate(body.templateKey);
+
+  const project = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO projects (owner_id, title, level, department, institution, topic, citation_style, deadline, supervisor_name, template_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        req.user.id,
+        body.title,
+        body.level || null,
+        body.department || null,
+        body.institution || null,
+        body.topic || null,
+        body.citationStyle,
+        body.deadline || null,
+        body.supervisorName || null,
+        template.key
+      ]
+    );
+
+    const created = rows[0];
+
+    for (let i = 0; i < template.chapters.length; i += 1) {
+      const chapter = template.chapters[i];
+      await client.query(
+        `INSERT INTO chapters (project_id, position, title, guidance) VALUES ($1, $2, $3, $4)`,
+        [created.id, i, chapter.title, chapter.guidance || null]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO activity_log (project_id, user_id, action, metadata) VALUES ($1, $2, 'project_created', $3)`,
+      [created.id, req.user.id, JSON.stringify({ templateKey: template.key })]
+    );
+
+    return created;
+  });
+
+  res.status(201).json({ project });
+});
+
+router.get('/:projectId', loadOwnedProject, async (req, res) => {
+  const { rows } = await getPool().query(
+    'SELECT id, position, title, guidance, status, word_goal, content_text, updated_at FROM chapters WHERE project_id = $1 ORDER BY position',
+    [req.project.id]
+  );
+
+  res.json({ project: req.project, chapters: rows });
+});
+
+router.patch('/:projectId', loadOwnedProject, validateBody(updateProjectSchema), async (req, res) => {
+  const fields = req.body;
+  const columns = {
+    title: 'title',
+    level: 'level',
+    department: 'department',
+    institution: 'institution',
+    topic: 'topic',
+    citationStyle: 'citation_style',
+    deadline: 'deadline',
+    supervisorName: 'supervisor_name'
+  };
+
+  const sets = [];
+  const values = [];
+
+  for (const [key, column] of Object.entries(columns)) {
+    if (fields[key] !== undefined) {
+      values.push(fields[key]);
+      sets.push(`${column} = $${values.length}`);
+    }
+  }
+
+  if (!sets.length) {
+    return res.json({ project: req.project });
+  }
+
+  values.push(req.project.id);
+  const { rows } = await getPool().query(
+    `UPDATE projects SET ${sets.join(', ')}, updated_at = now() WHERE id = $${values.length} RETURNING *`,
+    values
+  );
+
+  res.json({ project: rows[0] });
+});
+
+router.delete('/:projectId', loadOwnedProject, async (req, res) => {
+  await getPool().query(`UPDATE projects SET status = 'deleted', updated_at = now() WHERE id = $1`, [req.project.id]);
+  res.json({ ok: true });
+});
+
+/** Privacy feature: export everything we have for this project as plain JSON. */
+router.get('/:projectId/export-data', loadOwnedProject, async (req, res) => {
+  const pool = getPool();
+  const projectId = req.project.id;
+
+  const [chapters, references, comments, suggestions, tasks, notes] = await Promise.all([
+    pool.query('SELECT * FROM chapters WHERE project_id = $1 ORDER BY position', [projectId]),
+    pool.query('SELECT * FROM "references" WHERE project_id = $1', [projectId]),
+    pool.query('SELECT * FROM comments WHERE project_id = $1', [projectId]),
+    pool.query('SELECT * FROM suggestions WHERE project_id = $1', [projectId]),
+    pool.query('SELECT * FROM tasks WHERE project_id = $1', [projectId]),
+    pool.query('SELECT * FROM notes WHERE project_id = $1', [projectId])
+  ]);
+
+  res.json({
+    project: req.project,
+    chapters: chapters.rows,
+    references: references.rows,
+    comments: comments.rows,
+    suggestions: suggestions.rows,
+    tasks: tasks.rows,
+    notes: notes.rows
+  });
+});
+
+export default router;

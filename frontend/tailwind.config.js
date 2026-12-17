@@ -28,7 +28,26 @@ export default {
         card: {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))'
-        }
+        },
+        'sq-bg': 'hsl(var(--sq-bg))',
+        'sq-surface': 'hsl(var(--sq-surface))',
+        'sq-surface-2': 'hsl(var(--sq-surface-2))',
+        'sq-border': 'hsl(var(--sq-border))',
+        'sq-text': 'hsl(var(--sq-text-primary))',
+        'sq-text-secondary': 'hsl(var(--sq-text-secondary))',
+        'sq-text-muted': 'hsl(var(--sq-text-muted))',
+        'sq-accent': {
+          DEFAULT: 'hsl(var(--sq-accent))',
+          foreground: 'hsl(var(--sq-accent-foreground))'
+        },
+        'sq-success': 'hsl(var(--sq-success))',
+        'sq-warning': 'hsl(var(--sq-warning))',
+        'sq-danger': 'hsl(var(--sq-danger))',
+        'sq-diff-add': 'hsl(var(--sq-diff-add))',
+        'sq-diff-remove': 'hsl(var(--sq-diff-remove))'
+      },
+      fontFamily: {
+        'sq-serif': ['"Source Serif 4"', 'Georgia', 'serif']
       }
     }
   },
