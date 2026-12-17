@@ -159,7 +159,14 @@ router.post('/', validateBody(chatSchema), async (req, res) => {
       [req.project.id, req.user.id, quickAction || 'chat', quickAction ? 'strong' : 'fast', result.toolCalls, cost]
     );
 
-    res.write(`${JSON.stringify({ type: 'final', text: result.text, citations: result.citations || [], creditsSpent: cost, balance, usedFallback: result.usedFallback })}\n`);
+    const suggestions = chapterId
+      ? (await pool.query(
+        `SELECT id, chapter_id, anchor_start, anchor_end, original_text, proposed_text, reason, created_at
+         FROM suggestions WHERE project_id = $1 AND chapter_id = $2 AND status = 'pending' ORDER BY created_at`,
+        [req.project.id, chapterId]
+      )).rows
+      : [];
+    res.write(`${JSON.stringify({ type: 'final', text: result.text, citations: result.citations || [], suggestions, creditsSpent: cost, balance, usedFallback: result.usedFallback })}\n`);
     return res.end();
   } catch (error) {
     if (reservationId) await refundCredits(reservationId);

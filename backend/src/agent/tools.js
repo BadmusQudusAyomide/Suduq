@@ -98,6 +98,11 @@ export function buildTools(ctx) {
         reason: z.string().max(500).optional()
       }),
       async ({ chapterId, anchorStart, anchorEnd, originalText, proposedText, reason }) => {
+        const { rows: chapterRows } = await getPool().query(
+          'SELECT id FROM chapters WHERE id = $1 AND project_id = $2',
+          [chapterId, projectId]
+        );
+        if (!chapterRows[0]) return { error: 'Chapter not found in this project.' };
         const { rows } = await getPool().query(
           `INSERT INTO suggestions (project_id, chapter_id, anchor_start, anchor_end, original_text, proposed_text, reason)
            VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,

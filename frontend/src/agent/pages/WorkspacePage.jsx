@@ -14,6 +14,8 @@ import {
   ListChecks,
   LoaderCircle,
   Mic,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Send,
   Sparkles,
@@ -110,7 +112,7 @@ function OutlineSidebar({ project, chapters, activeChapterId, onSelect }) {
   );
 }
 
-function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) {
+function AgentPanel({ projectId, activeChapterId, suggestions, onSuggestions, onApplySuggestion, onRejectSuggestion, onToolActivity, onCitation, documentCollapsed }) {
   const [messages, setMessages] = useState([
     { role: 'assistant', content: 'Hi! Ask me to review a chapter, check references, or plan your week.' }
   ]);
@@ -152,6 +154,7 @@ function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) 
         );
 
         setMessages((prev) => [...prev, { role: 'assistant', content: result.text, citations: result.citations || [] }]);
+        if (result.suggestions) onSuggestions?.(result.suggestions);
 
         if (result.usedFallback) {
           toast.info('Switched to a backup model due to high demand — your answer is still complete.');
@@ -173,11 +176,11 @@ function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) 
         controllerRef.current = null;
       }
     },
-    [projectId, activeChapterId, busy, onToolActivity]
+    [projectId, activeChapterId, busy, onSuggestions, onToolActivity]
   );
 
   return (
-    <aside className="flex min-h-0 h-[48dvh] w-full shrink-0 flex-col border-t border-sq-border bg-sq-bg lg:h-full lg:w-[380px] lg:border-l lg:border-t-0">
+    <aside className={`flex min-h-0 h-[48dvh] w-full shrink-0 flex-col border-t border-sq-border bg-sq-bg lg:h-full lg:border-l lg:border-t-0 ${documentCollapsed ? 'lg:flex-1' : 'lg:w-[380px]'}`}>
       <div className="flex shrink-0 items-center justify-between border-b border-sq-border px-4 py-3">
         <div>
           <p className="text-sm font-semibold text-sq-text">Project agent</p>
@@ -202,6 +205,24 @@ function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) 
         })}
       </div>
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+        {suggestions?.length ? <section className="rounded-xl border border-sq-accent/50 bg-sq-accent/10 p-3" aria-label="Pending edit suggestions">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-sq-text">Edits waiting for your approval</p>
+            <Badge variant="muted">{suggestions.length}</Badge>
+          </div>
+          <div className="space-y-2">
+            {suggestions.map((suggestion) => <div key={suggestion.id} className="rounded-lg border border-sq-border bg-sq-bg p-2 text-xs">
+              <p className="mb-1 text-sq-text-secondary">{suggestion.reason || 'Suggested edit'}</p>
+              <p className="rounded bg-sq-danger/10 px-2 py-1 text-sq-text line-through">{suggestion.original_text || 'Selected text'}</p>
+              <p className="my-1 text-center text-sq-text-muted">↓ replace with</p>
+              <p className="rounded bg-sq-success/10 px-2 py-1 text-sq-text">{suggestion.proposed_text || 'Remove this text'}</p>
+              <div className="mt-2 flex gap-2">
+                <Button type="button" size="sm" className="min-h-9 flex-1" onClick={() => onApplySuggestion?.(suggestion)}><Check size={13} /> Apply</Button>
+                <Button type="button" size="sm" variant="outline" className="min-h-9" onClick={() => onRejectSuggestion?.(suggestion)}>Reject</Button>
+              </div>
+            </div>)}
+          </div>
+        </section> : null}
         {messages.map((message, index) => (
           <div
             key={index}
@@ -261,6 +282,8 @@ export default function WorkspacePage() {
   const [saveStatus, setSaveStatus] = useState('saved');
   const [showSources, setShowSources] = useState(false);
   const [citation, setCitation] = useState(null);
+  const [suggestions, setSuggestions] = useState([]);
+  const [documentCollapsed, setDocumentCollapsed] = useState(false);
   const saveTimerRef = useRef(null);
 
   const activeChapter = useMemo(() => chapters.find((c) => c.id === activeChapterId), [chapters, activeChapterId]);
@@ -323,6 +346,44 @@ export default function WorkspacePage() {
       .catch(() => {});
   }, [editor, activeChapterId, projectId]);
 
+  useEffect(() => {
+    if (!activeChapterId) return;
+    agentApi.get(`/api/agent/projects/${projectId}/chapters/${activeChapterId}/suggestions`)
+      .then((data) => setSuggestions(data.suggestions || []))
+      .catch(() => setSuggestions([]));
+  }, [activeChapterId, projectId]);
+
+  const applySuggestion = useCallback(async (suggestion) => {
+    if (!editor) return;
+    let position = null;
+    editor.state.doc.descendants((node, nodePosition) => {
+      if (position || !node.isText || !suggestion.original_text) return;
+      const offset = node.text.indexOf(suggestion.original_text);
+      if (offset >= 0) position = { from: nodePosition + offset, to: nodePosition + offset + suggestion.original_text.length };
+    });
+    if (!position) {
+      toast.error('I could not safely locate that exact text in the chapter. Ask the agent to quote the sentence again.');
+      return;
+    }
+    editor.chain().focus().insertContentAt(position, suggestion.proposed_text || '').run();
+    try {
+      await agentApi.post(`/api/agent/projects/${projectId}/chapters/${activeChapterId}/suggestions/${suggestion.id}/accept`);
+      setSuggestions((current) => current.filter((item) => item.id !== suggestion.id));
+      toast.success('Edit applied to the chapter.');
+    } catch (error) {
+      toast.error(error.message || 'Could not save the approved edit.');
+    }
+  }, [activeChapterId, editor, projectId]);
+
+  const rejectSuggestion = useCallback(async (suggestion) => {
+    try {
+      await agentApi.post(`/api/agent/projects/${projectId}/chapters/${activeChapterId}/suggestions/${suggestion.id}/reject`);
+      setSuggestions((current) => current.filter((item) => item.id !== suggestion.id));
+    } catch (error) {
+      toast.error(error.message || 'Could not reject the edit.');
+    }
+  }, [activeChapterId, projectId]);
+
   if (!project) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -335,13 +396,17 @@ export default function WorkspacePage() {
     <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-sq-bg lg:flex-row">
       <OutlineSidebar project={project} chapters={chapters} activeChapterId={activeChapterId} onSelect={setActiveChapterId} />
 
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      {documentCollapsed ? <aside className="flex h-12 w-full shrink-0 items-center border-b border-sq-border bg-sq-bg px-3 lg:h-full lg:w-12 lg:flex-col lg:border-b-0 lg:border-r lg:py-3">
+        <IconButton label="Show document view" onClick={() => setDocumentCollapsed(false)}>
+          <PanelLeftOpen size={17} />
+        </IconButton>
+      </aside> : <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div className="z-10 flex shrink-0 items-center justify-between border-b border-sq-border bg-sq-bg/95 px-4 py-3 backdrop-blur sm:px-6">
           <div className="flex items-center gap-2">
             <GraduationCap size={16} className="text-sq-accent lg:hidden" />
             <p className="font-medium text-sq-text">{activeChapter?.title || 'Select a chapter'}</p>
           </div>
-          <div className="flex items-center gap-2"><Button variant="secondary" size="sm" onClick={() => setShowSources(true)}><BookOpenCheck size={14} /> Sources</Button><Badge variant={saveStatus === 'saved' ? 'success' : saveStatus === 'saving' ? 'muted' : 'warning'}>
+          <div className="flex items-center gap-2"><Button variant="ghost" size="sm" aria-label="Collapse document view" onClick={() => setDocumentCollapsed(true)}><PanelLeftClose size={16} /></Button><Button variant="secondary" size="sm" onClick={() => setShowSources(true)}><BookOpenCheck size={14} /> Sources</Button><Badge variant={saveStatus === 'saved' ? 'success' : saveStatus === 'saving' ? 'muted' : 'warning'}>
             {saveStatus === 'saved' ? <Check size={12} /> : <LoaderCircle size={12} className="animate-spin" />}
             {saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Offline — will retry'}
           </Badge></div>
@@ -351,9 +416,9 @@ export default function WorkspacePage() {
             {editor ? <EditorContent editor={editor} /> : null}
           </article>
         </div>
-      </main>
+      </main>}
 
-      <AgentPanel projectId={projectId} activeChapterId={activeChapterId} onToolActivity={() => {}} onCitation={setCitation} />
+      <AgentPanel projectId={projectId} activeChapterId={activeChapterId} suggestions={suggestions} onSuggestions={setSuggestions} onApplySuggestion={applySuggestion} onRejectSuggestion={rejectSuggestion} onToolActivity={() => {}} onCitation={setCitation} documentCollapsed={documentCollapsed} />
       {showSources ? <SourcesPanel projectId={projectId} onClose={() => setShowSources(false)} /> : null}
       {citation ? <CitationViewer projectId={projectId} citation={citation} onClose={() => setCitation(null)} /> : null}
     </div>
