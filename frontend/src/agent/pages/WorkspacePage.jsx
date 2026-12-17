@@ -127,6 +127,18 @@ function AgentPanel({ projectId, activeChapterId, suggestions, onSuggestions, on
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
+  useEffect(() => {
+    agentApi.get(`/api/agent/projects/${projectId}/agent/history`)
+      .then((data) => {
+        if (data.messages?.length) setMessages(data.messages.map((message) => ({
+          role: message.role,
+          content: message.content,
+          citations: message.citations || []
+        })));
+      })
+      .catch(() => {});
+  }, [projectId]);
+
   const send = useCallback(
     async (message, quickAction) => {
       if (!message.trim() || busy) return;

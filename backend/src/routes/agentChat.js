@@ -17,6 +17,17 @@ router.use(requireAuth);
 router.use(loadOwnedProject);
 router.use(rateLimit({ max: 60, windowMs: 10 * 60 * 1000, prefix: 'agent-chat' }));
 
+router.get('/history', async (req, res) => {
+  const { rows } = await getPool().query(
+    `SELECT id, role, content, citations, chapter_id, created_at
+     FROM agent_chat_messages
+     WHERE user_id = $1 AND project_id = $2
+     ORDER BY created_at DESC LIMIT 100`,
+    [req.user.id, req.project.id]
+  );
+  res.json({ messages: rows.reverse() });
+});
+
 const chatSchema = z.object({
   message: z.string().min(1).max(8000),
   quickAction: z
@@ -121,7 +132,13 @@ router.post('/', validateBody(chatSchema), async (req, res) => {
     }
   });
 
-  let history = [];
+  const { rows: savedMessages } = await pool.query(
+    `SELECT role, content FROM agent_chat_messages
+     WHERE user_id = $1 AND project_id = $2
+     ORDER BY created_at DESC LIMIT 30`,
+    [req.user.id, req.project.id]
+  );
+  let history = savedMessages.reverse();
   if (chapterId) {
     const { rows } = await pool.query('SELECT title FROM chapters WHERE id = $1 AND project_id = $2', [chapterId, req.project.id]);
     if (rows[0]) {
@@ -131,6 +148,12 @@ router.post('/', validateBody(chatSchema), async (req, res) => {
   }
 
   try {
+    await pool.query(
+      `INSERT INTO agent_chat_messages (user_id, project_id, chapter_id, role, content)
+       VALUES ($1, $2, $3, 'user', $4)`,
+      [req.user.id, req.project.id, chapterId || null, message]
+    );
+
     const result = await runAgentTurn({
       project: req.project,
       userMessage: message,
@@ -157,6 +180,12 @@ router.post('/', validateBody(chatSchema), async (req, res) => {
       `INSERT INTO agent_runs (project_id, user_id, action, model, tool_calls, credits_spent, status)
        VALUES ($1, $2, $3, $4, $5, $6, 'ok')`,
       [req.project.id, req.user.id, quickAction || 'chat', quickAction ? 'strong' : 'fast', result.toolCalls, cost]
+    );
+
+    await pool.query(
+      `INSERT INTO agent_chat_messages (user_id, project_id, chapter_id, role, content, citations)
+       VALUES ($1, $2, $3, 'assistant', $4, $5)`,
+      [req.user.id, req.project.id, chapterId || null, result.text, JSON.stringify(result.citations || [])]
     );
 
     const suggestions = chapterId
