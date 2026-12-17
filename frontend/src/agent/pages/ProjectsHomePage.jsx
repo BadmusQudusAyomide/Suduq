@@ -178,12 +178,13 @@ function CreateProjectWizard({ onCreated }) {
                   <span className="mt-1 text-xs text-sq-text-secondary">PDF, DOCX, TXT, or Markdown · up to 15 MB</span>
                   <input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" className="sr-only" onChange={(event) => setExistingFile(event.target.files?.[0] || null)} />
                 </label>
-                {existingFile ? <p className="text-xs text-sq-text-muted">The document will be split into chapters automatically when headings such as “Chapter 1” are found.</p> : null}
-                {form.existingChapters.map((chapter, index) => <div key={index} className="space-y-2 rounded-xl border border-sq-border p-3">
-                  <Input value={chapter.title} onChange={updateExistingChapter(index, 'title')} placeholder="Chapter title" aria-label={`Chapter ${index + 1} title`} />
-                  <textarea value={chapter.content} onChange={updateExistingChapter(index, 'content')} placeholder="Paste your existing chapter text here..." aria-label={`Chapter ${index + 1} content`} className="min-h-32 w-full rounded-xl border border-sq-border bg-sq-surface px-3 py-2 text-sm text-sq-text placeholder:text-sq-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sq-accent" />
-                </div>)}
-                <Button type="button" variant="outline" onClick={addExistingChapter}>Add another chapter</Button>
+                {existingFile ? <p className="text-xs text-sq-text-muted">The document will be split into editable chapters automatically when headings such as “Chapter 1” are found. You can upload a replacement file before creating the project.</p> : <>
+                  {form.existingChapters.map((chapter, index) => <div key={index} className="space-y-2 rounded-xl border border-sq-border p-3">
+                    <Input value={chapter.title} onChange={updateExistingChapter(index, 'title')} placeholder="Chapter title" aria-label={`Chapter ${index + 1} title`} />
+                    <textarea value={chapter.content} onChange={updateExistingChapter(index, 'content')} placeholder="Paste your existing chapter text here..." aria-label={`Chapter ${index + 1} content`} className="min-h-32 w-full rounded-xl border border-sq-border bg-sq-surface px-3 py-2 text-sm text-sq-text placeholder:text-sq-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sq-accent" />
+                  </div>)}
+                  <Button type="button" variant="outline" onClick={addExistingChapter}>Add another chapter</Button>
+                </>}
               </div>}
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setStep(0)}>

@@ -46,6 +46,43 @@ const STATUS_DOTS = {
   done: 'bg-sq-success'
 };
 
+function InlineAgentText({ value }) {
+  const parts = String(value).split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, index) => part.startsWith('**') && part.endsWith('**')
+    ? <strong key={index}>{part.slice(2, -2)}</strong>
+    : <span key={index}>{part}</span>);
+}
+
+function AgentMessageContent({ content }) {
+  const lines = String(content || '').split(/\r?\n/);
+  const output = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    const next = lines[index + 1]?.trim() || '';
+    if (line.includes('|') && /^\|?\s*:?-{2,}/.test(next)) {
+      const headers = line.split('|').map((cell) => cell.trim()).filter(Boolean);
+      const rows = [];
+      index += 2;
+      while (index < lines.length && lines[index].includes('|')) {
+        rows.push(lines[index].split('|').map((cell) => cell.trim()).filter(Boolean));
+        index += 1;
+      }
+      index -= 1;
+      output.push(
+        <div key={`table-${index}`} className="my-2 overflow-x-auto rounded-lg border border-sq-border">
+          <table className="min-w-full text-left text-xs">
+            <thead className="bg-sq-surface"><tr>{headers.map((header) => <th key={header} className="px-3 py-2 font-semibold text-sq-text">{header}</th>)}</tr></thead>
+            <tbody>{rows.map((row, rowIndex) => <tr key={rowIndex} className="border-t border-sq-border/70">{headers.map((_header, cellIndex) => <td key={cellIndex} className="px-3 py-2 align-top text-sq-text-secondary">{row[cellIndex] || '—'}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
+    } else if (line) {
+      output.push(<p key={`line-${index}`} className="mb-1 last:mb-0"><InlineAgentText value={line} /></p>);
+    }
+  }
+  return <div>{output}</div>;
+}
+
 function OutlineSidebar({ project, chapters, activeChapterId, onSelect }) {
   return (
     <aside className="hidden w-64 shrink-0 border-r border-sq-border p-4 lg:block">
@@ -165,7 +202,7 @@ function AgentPanel({ projectId, activeChapterId, onToolActivity, onCitation }) 
               message.role === 'user' ? 'ml-auto bg-sq-accent text-sq-accent-foreground' : 'bg-sq-surface-2 text-sq-text'
             }`}
           >
-            {message.content}
+            <AgentMessageContent content={message.content} />
             {message.citations?.length ? <div className="mt-3 border-t border-sq-border/50 pt-2"><p className="mb-1 text-[11px] text-sq-text-muted">Evidence</p>{message.citations.map((citation) => <button key={`${citation.documentId}:${citation.pageStart}:${citation.pageEnd}`} type="button" onClick={() => onCitation?.(citation)} className="mr-1 mb-1 inline-flex min-h-11 items-center rounded-full border border-sq-border px-2 text-xs text-sq-accent underline hover:bg-sq-surface-2">{citation.title}, p. {citation.pageStart}{citation.pageEnd !== citation.pageStart ? `–${citation.pageEnd}` : ''}</button>)}</div> : null}
           </div>
         ))}
@@ -302,8 +339,10 @@ export default function WorkspacePage() {
             {saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Offline — will retry'}
           </Badge></div>
         </div>
-        <div className="mx-auto max-w-[72ch] px-6 py-10">
-          {editor ? <EditorContent editor={editor} /> : null}
+        <div className="bg-sq-surface-2 px-3 py-4 sm:px-6 sm:py-8">
+          <article className="mx-auto min-h-[calc(100vh-7rem)] max-w-[8.5in] bg-sq-bg px-6 py-8 shadow-sm ring-1 ring-sq-border/70 sm:px-14 sm:py-14">
+            {editor ? <EditorContent editor={editor} /> : null}
+          </article>
         </div>
       </main>
 

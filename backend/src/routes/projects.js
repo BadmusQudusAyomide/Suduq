@@ -7,7 +7,7 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { loadOwnedProject } from '../middleware/loadProject.js';
 import { validateBody } from '../middleware/validate.js';
 import { getTemplate, listTemplates } from '../projects/templates.js';
-import { extractPages } from '../rag/extract.js';
+import { extractDocxHtml, extractPages } from '../rag/extract.js';
 import { enqueueSource } from '../rag/queue.js';
 import { RAG_CONFIG } from '../rag/config.js';
 
@@ -62,6 +62,62 @@ function chaptersFromPages(pages, fallbackTitle) {
   return chapters.length ? chapters.slice(0, 20) : [{ title: fallbackTitle, content: '' }];
 }
 
+function plainTextFromHtml(value) {
+  return String(value || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#39;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function readableDocxHtml(value) {
+  let html = String(value || '');
+  html = html.replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, (_match, table) => {
+    const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((row) => {
+      const cells = [...row[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+        .map((cell) => plainTextFromHtml(cell[1]))
+        .filter(Boolean);
+      return cells.length ? `<p><strong>${cells.join(' | ')}</strong></p>` : '';
+    }).join('');
+    return rows ? `<p><strong>Table</strong></p>${rows}` : '';
+  });
+  return html
+    .replace(/<([a-z0-9]+)[^>]*>/gi, (_match, tag) => `<${tag.toLowerCase()}>`)
+    .replace(/<\/(?:div|section)>/gi, '')
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .trim();
+}
+
+function chaptersFromDocxHtml(html, fallbackTitle) {
+  const blocks = [];
+  const blockPattern = /<(h[1-6]|p|li)>([\s\S]*?)<\/\1>/gi;
+  for (const match of html.matchAll(blockPattern)) {
+    const text = plainTextFromHtml(match[2]);
+    if (text) blocks.push({ tag: match[1].toLowerCase(), html: `<${match[1].toLowerCase()}>${match[2]}</${match[1].toLowerCase()}>`, text });
+  }
+  const headingPattern = /^(chapter\s+(?:[0-9]+|[ivxlcdm]+)\b.*|(?:abstract|introduction|background|literature review|methodology|methods|results|discussion|conclusion|recommendations|references|appendix)\s*)$/i;
+  const chapters = [];
+  let current = null;
+  for (const block of blocks) {
+    if ((block.tag.startsWith('h') || headingPattern.test(block.text)) && block.text.length <= 180) {
+      if (current?.text.trim()) chapters.push(current);
+      current = { title: block.text, html: '', text: '' };
+      continue;
+    }
+    if (!current) current = { title: fallbackTitle, html: '', text: '' };
+    current.html += block.html;
+    current.text += `${current.text ? '\n\n' : ''}${block.text}`;
+  }
+  if (current?.text.trim()) chapters.push(current);
+  return chapters.length ? chapters.slice(0, 20) : [{ title: fallbackTitle, html: '', text: '' }];
+}
+
 router.get('/templates', (_req, res) => {
   res.json({ templates: listTemplates() });
 });
@@ -82,7 +138,10 @@ router.post('/import', importUpload.single('file'), async (req, res) => {
 
   try {
     const pages = await extractPages(req.file.buffer, type);
-    const chapters = chaptersFromPages(pages, metadata.title || req.file.originalname.replace(/\.[^.]+$/, ''));
+    const fallbackTitle = metadata.title || req.file.originalname.replace(/\.[^.]+$/, '');
+    const chapters = type === 'docx'
+      ? chaptersFromDocxHtml(readableDocxHtml(await extractDocxHtml(req.file.buffer)), fallbackTitle)
+      : chaptersFromPages(pages, fallbackTitle).map((chapter) => ({ ...chapter, html: chapter.content ? chapter.content.split(/\n{2,}/).map((part) => `<p>${part}</p>`).join('') : '' , text: chapter.content }));
     let sourceId;
     const project = await withTransaction(async (client) => {
       const { rows } = await client.query(
@@ -93,8 +152,8 @@ router.post('/import', importUpload.single('file'), async (req, res) => {
       const created = rows[0];
       for (let index = 0; index < chapters.length; index += 1) {
         await client.query(
-          `INSERT INTO chapters (project_id, position, title, guidance, content_text) VALUES ($1, $2, $3, $4, $5)`,
-          [created.id, index, chapters[index].title, 'Imported from the student\'s existing document. Review and continue developing this chapter.', chapters[index].content]
+          `INSERT INTO chapters (project_id, position, title, guidance, content_json, content_text) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [created.id, index, chapters[index].title, 'Imported from the student\'s existing document. Review and continue developing this chapter.', JSON.stringify(chapters[index].html), chapters[index].text]
         );
       }
       const source = await client.query(

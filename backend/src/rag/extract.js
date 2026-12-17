@@ -1,5 +1,11 @@
 import { cleanPageText } from './text.js';
 
+export async function extractDocxHtml(buffer) {
+  const mammoth = await import('mammoth');
+  const result = await mammoth.convertToHtml({ buffer });
+  return result.value || '';
+}
+
 export async function extractPages(buffer, type) {
   if (type === 'txt' || type === 'md') {
     return [{ page: 1, text: cleanPageText(buffer.toString('utf8')) }];
