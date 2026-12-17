@@ -85,7 +85,7 @@ function AgentMessageContent({ content }) {
 
 function OutlineSidebar({ project, chapters, activeChapterId, onSelect }) {
   return (
-    <aside className="hidden w-64 shrink-0 border-r border-sq-border p-4 lg:block">
+    <aside className="hidden h-full min-h-0 w-64 shrink-0 overflow-y-auto border-r border-sq-border p-4 lg:block">
       <Link to="/suduq-project" className="mb-4 flex items-center gap-2 text-sm text-sq-text-secondary hover:text-sq-text">
         <ArrowLeft size={14} />
         All projects
