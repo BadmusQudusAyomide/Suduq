@@ -7,6 +7,13 @@ export default function AgentLayout() {
   const { resolved } = useAgentTheme();
 
   useEffect(() => {
+    document.body.dataset.sqAgentTheme = resolved;
+    return () => {
+      delete document.body.dataset.sqAgentTheme;
+    };
+  }, [resolved]);
+
+  useEffect(() => {
     const previousTitle = document.title;
     return () => {
       document.title = previousTitle;

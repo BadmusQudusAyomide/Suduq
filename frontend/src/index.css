@@ -59,7 +59,8 @@ a {
    Everything under .sq-agent gets its own palette via CSS variables, so the
    rest of the site is completely unaffected. Dark by default; data-theme="light"
    or data-theme="system" (resolved at runtime) switch it. */
-.sq-agent {
+.sq-agent,
+body[data-sq-agent-theme='dark'] {
   color-scheme: dark;
   --sq-bg: 222 26% 7%;
   --sq-surface: 222 22% 10%;
@@ -81,7 +82,8 @@ a {
   min-height: 100vh;
 }
 
-.sq-agent[data-theme='light'] {
+.sq-agent[data-theme='light'],
+body[data-sq-agent-theme='light'] {
   color-scheme: light;
   --sq-bg: 0 0% 100%;
   --sq-surface: 220 20% 98%;
