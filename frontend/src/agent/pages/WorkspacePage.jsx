@@ -10,6 +10,7 @@ import {
   BookOpenCheck,
   Check,
   ClipboardList,
+  Copy,
   Download,
   GraduationCap,
   ListChecks,
@@ -120,6 +121,7 @@ function AgentPanel({ projectId, activeChapterId, selectedText, draftRequest, on
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
+  const [copiedMessage, setCopiedMessage] = useState(null);
   const controllerRef = useRef(null);
   const scrollRef = useRef(null);
 
@@ -202,6 +204,16 @@ function AgentPanel({ projectId, activeChapterId, selectedText, draftRequest, on
     [projectId, activeChapterId, busy, onSuggestions, onToolActivity, selectedText]
   );
 
+  const copyMessage = useCallback(async (message, index) => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedMessage(index);
+      window.setTimeout(() => setCopiedMessage((current) => current === index ? null : current), 1400);
+    } catch {
+      toast.error('Could not copy this message.');
+    }
+  }, []);
+
   return (
     <aside className={`flex min-h-0 h-[48dvh] w-full shrink-0 flex-col border-t border-sq-border bg-sq-bg lg:h-full lg:border-l lg:border-t-0 ${documentCollapsed ? 'lg:flex-1' : 'lg:w-[380px]'}`}>
       <div className="flex shrink-0 items-center justify-between border-b border-sq-border px-4 py-3">
@@ -249,10 +261,13 @@ function AgentPanel({ projectId, activeChapterId, selectedText, draftRequest, on
         {messages.map((message, index) => (
           <div
             key={index}
-            className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
+            className={`group relative max-w-[90%] select-text rounded-2xl px-3 py-2 pr-10 text-sm leading-relaxed ${
               message.role === 'user' ? 'ml-auto bg-sq-accent text-sq-accent-foreground' : 'bg-sq-surface-2 text-sq-text'
             }`}
           >
+            <IconButton label={copiedMessage === index ? 'Copied' : 'Copy message'} onClick={() => copyMessage(message, index)} className="absolute right-1 top-1 opacity-70 hover:opacity-100">
+              <Copy size={14} />
+            </IconButton>
             <AgentMessageContent content={message.content} />
             {message.citations?.length ? <div className="mt-3 border-t border-sq-border/50 pt-2"><p className="mb-1 text-[11px] text-sq-text-muted">Evidence</p>{message.citations.map((citation) => <button key={`${citation.documentId}:${citation.pageStart}:${citation.pageEnd}`} type="button" onClick={() => onCitation?.(citation)} className="mr-1 mb-1 inline-flex min-h-11 items-center rounded-full border border-sq-border px-2 text-xs text-sq-accent underline hover:bg-sq-surface-2">{citation.title}, p. {citation.pageStart}{citation.pageEnd !== citation.pageStart ? `–${citation.pageEnd}` : ''}</button>)}</div> : null}
           </div>
